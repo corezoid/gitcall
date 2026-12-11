@@ -9,7 +9,7 @@ dependencies:
   version: 0.1.7
 - name: registry
   repository: ""
-  version: 0.2.1
+  version: 0.2.3
 - name: valkey-gitcall
   repository: ""
   version: 0.0.3
@@ -17,4 +17,4 @@ description: GitCall Helm Chart
 icon: https://media-exp1.licdn.com/dms/image/C4E0BAQG_mUmw1UsyuA/company-logo_200_200/0/1525514455224?e=2147483647&v=beta&t=Bmmfd3W25bG64i0R7wY7ZeuMRw7-Y6Xsh94N4nvpWFk
 name: gitcall
 type: application
-version: 0.3.22
+version: 0.3.23
