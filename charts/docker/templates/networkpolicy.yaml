@@ -1,0 +1,93 @@
+{{- /*
+SECURITY: isolate the Docker daemon (dind) pods.
+
+The daemon listens on 2375 without TLS and runs privileged. Without this policy
+any pod in the cluster can drive it (start a privileged container = node
+takeover). Also, builds from a user Dockerfile run their RUN steps inside dind
+and leave the pod with the docker pod IP: without an egress policy those steps
+reach the VPC (PostgreSQL, RabbitMQ, Redis) and the instance metadata service.
+
+Ingress: only the GitCall pods of this release on 2375, plus metrics on
+9323 when serviceMonitor is enabled.
+Egress: DNS, the in-namespace registry, the internet without private /
+link-local ranges, and operator-defined extraEgress rules (e.g. a private
+proxy or registry mirror).
+
+Needs a CNI that enforces NetworkPolicy (AWS VPC CNI with
+enableNetworkPolicy=true, Calico, Cilium).
+*/ -}}
+{{- $np := ((.Values.global.gitcall.docker | default dict).networkPolicy | default dict) }}
+{{- if (hasKey $np "enabled" | ternary $np.enabled true) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.Name" . }}-networkpolicy
+  labels:
+    {{- include "docker.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "docker.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Docker API: the GitCall pods of this release only. The selector labels
+    # of the gitcall sub-chart are set by the chart, never by GitCall on
+    # usercode pods (those carry app=<service name>, tier=gitcall-usercode).
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: "gitcall"
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      ports:
+        - protocol: TCP
+          port: 2375
+    {{- if and .Values.global.serviceMonitor .Values.global.serviceMonitor.enabled }}
+    # Daemon metrics for Prometheus (any namespace; read-only, no API access).
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 9323
+    {{- end }}
+  egress:
+    # DNS
+    - to:
+        {{- if $np.dnsCidrs }}
+        {{- range $np.dnsCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- else }}
+        # One peer with both selectors: only the DNS pods in kube-system.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        {{- end }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Push built images to the in-namespace registry.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: "registry"
+      ports:
+        - protocol: TCP
+          port: 5000
+    # Internet (base images, package managers, git) without private ranges.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml ($np.internetExcept | default (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "169.254.0.0/16")) | nindent 14 }}
+    {{- with $np.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

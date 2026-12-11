@@ -7,7 +7,7 @@
 {{- else }}
 {{- $gitcall_secret_db = nil }}
 {{- end }}
-{{- if $gitcall_secret_db.create }}
+{{- if $gitcall_secret_db }}{{- /* env from the Secret whether the chart creates it or not (create: false = a Secret of the same name made outside) */}}
 {{- $secret_name := ( include "gitcall.postgresSecretName" . ) }}
 - name: GITCALL_POSTGRESQL_HOST
   valueFrom:

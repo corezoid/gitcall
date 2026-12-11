@@ -22,3 +22,6 @@
 *.tmproj
 .vscode/
 gct
+# Developer and agent notes
+AGENTS.md
+CLAUDE.md

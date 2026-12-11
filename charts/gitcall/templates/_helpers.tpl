@@ -52,5 +52,33 @@ app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
 {{- end }}
 
 {{- define "gitcall.gitcall.imageUrl" -}}
+{{- /* global.gitcall.image.repository: the full image name (e.g. a release registry); otherwise
+       global.imageRegistry/<repotype>/gitcall, where imageRegistry also serves as the build proxy */ -}}
+{{- $img := (.Values.global.gitcall.image | default dict) -}}
+{{- if $img.repository -}}
+{{ $img.repository }}:{{ .Values.global.gitcall.tag | default .Chart.AppVersion }}
+{{- else -}}
 {{ .Values.global.imageRegistry }}/{{ .Values.global.repotype | default "public" }}/gitcall:{{ .Values.global.gitcall.tag | default .Chart.AppVersion }}
 {{- end }}
+{{- end }}
+
+{{/*
+gitcall.gitcall.livenessEnabled: non-empty when the gitcall container gets a
+livenessProbe on /health/liveness (port 8060, the metrics server of
+config.tpl.yaml). global.gitcall.livenessProbe.enabled: true / false forces
+it; unset ("auto") enables it for GitCall >= 2.11.0 (the endpoint exists
+since 2.11.0) and for non-semver tags (dev builds by commit SHA).
+*/}}
+{{- define "gitcall.gitcall.livenessEnabled" -}}
+{{- $lp := (.Values.global.gitcall.livenessProbe | default dict) -}}
+{{- if hasKey $lp "enabled" -}}
+{{- if $lp.enabled }}true{{ end -}}
+{{- else -}}
+{{- $tag := toString (.Values.global.gitcall.tag | default .Chart.AppVersion) -}}
+{{- if regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+" $tag -}}
+{{- if semverCompare ">=2.11.0-0" $tag }}true{{ end -}}
+{{- else -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}

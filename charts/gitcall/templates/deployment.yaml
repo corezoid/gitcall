@@ -59,6 +59,20 @@ spec:
             {{- include "gitcall.container_envs_valkey" . | indent 12 }}
             - name: GOPS_CONFIG_DIR
               value: /tmp
+          {{- if include "gitcall.gitcall.livenessEnabled" . }}
+          {{- $lp := (.Values.global.gitcall.livenessProbe | default dict) }}
+          # /health/liveness fails when a RabbitMQ
+          # connection is down for 30 s or a control-queue consumer is lost
+          # for 90 s; k8s then restarts the pod.
+          livenessProbe:
+            httpGet:
+              path: /health/liveness
+              port: 8060
+            initialDelaySeconds: {{ $lp.initialDelaySeconds | default 60 }}
+            periodSeconds: {{ $lp.periodSeconds | default 30 }}
+            timeoutSeconds: {{ $lp.timeoutSeconds | default 5 }}
+            failureThreshold: {{ $lp.failureThreshold | default 4 }}
+          {{- end }}
           resources:
             {{- toYaml .Values.global.gitcall.resources | nindent 12 }}
           volumeMounts:
