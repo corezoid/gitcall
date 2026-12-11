@@ -1,0 +1,29 @@
+{{- $cfg := (.Values.global.gitcall.usercodeIngress | default dict) }}
+{{- if (ne (toString (index $cfg "enabled")) "false") }}
+{{- /*
+Usercode ingress: only the GitCall pods of this release may connect to
+usercode pods. Ingress only: egress
+stays with the per-service policies. Kubelet probes come from the node and
+are not affected.
+*/ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.Name" . }}-usercode-ingress
+  labels:
+    {{- include "gitcall.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      tier: gitcall-usercode
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "gitcall.selectorLabels" . | nindent 10 }}
+    {{- with (index $cfg "extraFrom") }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
