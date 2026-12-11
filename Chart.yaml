@@ -1,16 +1,20 @@
 apiVersion: v2
-name: gitcall
+appVersion: 2.12.1
+dependencies:
+- name: gitcall
+  repository: ""
+  version: 0.3.13
+- name: docker
+  repository: ""
+  version: 0.1.6
+- name: registry
+  repository: ""
+  version: 0.2.1
+- name: valkey-gitcall
+  repository: ""
+  version: 0.0.3
 description: GitCall Helm Chart
 icon: https://media-exp1.licdn.com/dms/image/C4E0BAQG_mUmw1UsyuA/company-logo_200_200/0/1525514455224?e=2147483647&v=beta&t=Bmmfd3W25bG64i0R7wY7ZeuMRw7-Y6Xsh94N4nvpWFk
+name: gitcall
 type: application
-version: 0.3.10
-appVersion: 2.9.1
-dependencies:
-  - name: gitcall
-    version: 0.3.4
-  - name: docker
-    version: 0.1.4
-  - name: registry
-    version: 0.2.1
-  - name: valkey-gitcall
-    version: 0.0.3
+version: 0.3.21

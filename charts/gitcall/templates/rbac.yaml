@@ -1,3 +1,4 @@
+{{- $namespaced := ((.Values.global.gitcall.rbac | default dict).namespaced) }}
 apiVersion: "v1"
 kind: "ServiceAccount"
 metadata:
@@ -8,15 +9,20 @@ metadata:
 ---
 
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+{{- /* global.gitcall.rbac.namespaced: a Role in the release namespace instead of a ClusterRole.
+       GitCall works in k8s.single_namespace (the release namespace) and touches only namespaced
+       resources there; the namespaces rule is cluster-scoped and is left out. Default false. */}}
+kind: {{ if $namespaced }}Role{{ else }}ClusterRole{{ end }}
 metadata:
   name: gitcall-clusterrole-{{ .Values.global.env | default "prod" }}
   labels:
     {{- include "gitcall.labels" . | nindent 4 }}
 rules:
+  {{- if not $namespaced }}
   - apiGroups: [ "" ]
     resources: [ "namespaces" ]
     verbs: [ "get", "list", "create", "delete", "update" ]
+  {{- end }}
   - apiGroups: [ "" ]
     resources: [ "pods" ]
     verbs: [ "get", "list", "create", "delete", "update", "patch" ]
@@ -38,11 +44,18 @@ rules:
   - apiGroups: [ "" ]
     resources: [ "secrets" ]
     verbs: [ "get", "list", "create", "delete", "update", "patch" ]
+  # GitCall >= 2.11.2 applies a per-service egress NetworkPolicy to every
+  # usercode pod (GIT-678 sandbox-escape fix). The runtime is fail-closed:
+  # without these verbs the policy cannot be applied and `run` refuses to
+  # deploy the usercode pod at all.
+  - apiGroups: [ "networking.k8s.io" ]
+    resources: [ "networkpolicies" ]
+    verbs: [ "get", "list", "create", "delete", "update", "patch" ]
 
 ---
 
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: {{ if $namespaced }}RoleBinding{{ else }}ClusterRoleBinding{{ end }}
 metadata:
   name: gitcall-clusterrole-bind-{{ .Values.global.env | default "prod" }}
   labels:
@@ -53,6 +66,6 @@ subjects:
     namespace: {{ .Release.Namespace }}
     apiGroup: ""
 roleRef:
-  kind: "ClusterRole"
+  kind: {{ if $namespaced }}"Role"{{ else }}"ClusterRole"{{ end }}
   name: gitcall-clusterrole-{{ .Values.global.env | default "prod" }}
   apiGroup: ""

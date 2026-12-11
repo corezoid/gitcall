@@ -7,6 +7,11 @@ postgres:
   port: ${GITCALL_POSTGRESQL_PORT}
   database: '${GITCALL_POSTGRESQL_DB_NAME}'
   user: '${GITCALL_POSTGRESQL_USERNAME}'
+  {{- if ((.Values.global.db.tls | default dict).enabled) }}
+  # TLS to PostgreSQL (sslmode=require), e.g. Amazon RDS: global.db.tls.enabled
+  ssl:
+    enabled: true
+  {{- end }}
   password: '${GITCALL_POSTGRESQL_PASSWORD}'
 redis:
   host: '${GITCALL_VALKEY_HOST}'
@@ -15,12 +20,19 @@ redis:
   password: '${GITCALL_VALKEY_PASSWORD}'
 # RabbitMQ for receiving tasks from corezod to gitcall
 task_amqp:
-  host: '{{ .Values.global.mq.secret.data.host }}'
-  port: {{ .Values.global.mq.secret.data.port }}
-  username: '{{ .Values.global.mq.secret.data.username }}'
-  password: '{{ .Values.global.mq.secret.data.password }}'
+  # same broker and credentials as amqp.connections, from the RabbitMQ Secret (env), not literals
+  host: '${GITCALL_RABBITMQ_HOST}'
+  port: ${GITCALL_RABBITMQ_PORT}
+  username: '${GITCALL_RABBITMQ_USERNAME}'
+  password: '${GITCALL_RABBITMQ_PASSWORD}'
   vhost: '{{ include "gitcall.config.mq.task_vhost" . }}'
   prefetch: 50
+  {{- if ((.Values.global.mq.tls | default dict).enabled) }}
+  # amqps (e.g. Amazon MQ, 5671): global.mq.tls.enabled; server certificate checked against system CAs
+  ssl:
+    enabled: true
+    insecure_skip_verify: {{ .Values.global.mq.tls.insecure_skip_verify | default false }}
+  {{- end }}
 # RabbitMQ for receiving system requests from corezod to gitcall (save/build/deploy)
 amqp:
   status_update_exchange: gitcall-v2-status-update
@@ -30,6 +42,11 @@ amqp:
       username: '${GITCALL_RABBITMQ_USERNAME}'
       password: '${GITCALL_RABBITMQ_PASSWORD}'
       vhost: '${GITCALL_RABBITMQ_VHOST}'
+      {{- if ((.Values.global.mq.tls | default dict).enabled) }}
+      ssl:
+        enabled: true
+        insecure_skip_verify: {{ .Values.global.mq.tls.insecure_skip_verify | default false }}
+      {{- end }}
   getservice_consumer:
     exchange: gitcall-v2
     queue: gitcall-v2-getservice
@@ -90,11 +107,14 @@ docker:
     {{ $key }}:
       host: 'docker-service-{{ $key }}.{{ $.Release.Namespace }}.svc.cluster.local'
       port: 2375
+      auth_token: '{{ include "gitcall.dockerGuard.token" $ }}'
     {{- end }}
     {{- end }}
     default:
       host: 'docker-service.{{ .Release.Namespace }}.svc.cluster.local'
       port: 2375
+      # docker-guard token (KG-740), see templates/_helpers.tpl
+      auth_token: '{{ include "gitcall.dockerGuard.token" . }}'
 # registry settings
 registry:
   host: 'registry-service.{{ .Release.Namespace }}.svc.cluster.local:5000'
@@ -117,7 +137,21 @@ usercode:
     {{- with .Values.global.gitcall.config.usercode.spec }}
     {{- toYaml . | nindent 6 }}
     {{- end }}
-  {{- end }}  
+  {{- end }}
+  {{- if and (hasKey .Values.global.gitcall "config") (hasKey .Values.global.gitcall.config "usercode") (hasKey .Values.global.gitcall.config.usercode "startup_timeout_msec") }}
+  # SFF-2222: tasks wait in the queue until the usercode pod is ready; a
+  # service not ready within this time is stopped. App default 1200000 (20 min);
+  # 0 disables the gate (GitCall >= 2.12.1).
+  startup_timeout_msec: {{ .Values.global.gitcall.config.usercode.startup_timeout_msec }}
+  {{- end }}
+  {{- if and (hasKey .Values.global.gitcall "config") (hasKey .Values.global.gitcall.config "usercode") (hasKey .Values.global.gitcall.config.usercode "network_policy") }}
+  # GIT-678: per-service egress NetworkPolicy for usercode pods. Omitted here
+  # means secure-by-default in the app (policy applied, DNS-only egress).
+  network_policy:
+    {{- with .Values.global.gitcall.config.usercode.network_policy }}
+    {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- end }}
 # usercode global policy
 global_policy:
   usercode_request_cpu_milli_cores: {{ .Values.global.gitcall.usercode_request_cpu_milli_cores | default 100 }}

@@ -1,4 +1,29 @@
 {{- if .Values.global.gitcall.networkPolicy.enabled }}
+{{- /*
+Legacy namespace-wide policy. It unions with the per-service policy that
+GitCall >= 2.11.2 applies, so any rule here widens usercode egress. Refuse to
+render a rule that opens the internet without the private and link-local
+ranges: that is how 10.0.0.0/8 (VPC databases, RabbitMQ, Redis, Docker API)
+was left open in production (06.12.2026).
+*/ -}}
+{{- $required := list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" }}
+{{- range $rule := (.Values.global.gitcall.networkPolicy.egress | default list) }}
+{{- range $peer := ($rule.to | default list) }}
+{{- with $peer.ipBlock }}
+{{- if eq (.cidr | toString) "0.0.0.0/0" }}
+{{- $except := (.except | default list) }}
+{{- range $r := $required }}
+{{- if not (has $r $except) }}
+{{- fail (printf "global.gitcall.networkPolicy.egress: ipBlock 0.0.0.0/0 must except %s (and 169.254.0.0/16). Better: keep this legacy policy disabled and use usercode.network_policy in the GitCall config." $r) }}
+{{- end }}
+{{- end }}
+{{- if not (or (has "169.254.0.0/16" $except) (has "169.254.169.254/32" $except)) }}
+{{- fail "global.gitcall.networkPolicy.egress: ipBlock 0.0.0.0/0 must except 169.254.0.0/16 (instance metadata)." }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

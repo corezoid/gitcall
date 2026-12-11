@@ -5,12 +5,19 @@
 - [Kubernetes](https://kubernetes.io/) >= 1.19.0
 - [Helm](https://helm.sh/) >= 3.0
 
-## Preparing
+## Get the chart
 
-Clone this repo to your computer and `cd` into it:
+The signed chart is published as an OCI artifact. This is the primary source:
 
 ```shell
-git clone https://github.com/corezoid/gitcall-helm.git && cd gitcall-helm
+helm show values oci://hub.corezoid.com/public/gitcall --version 0.3.21 > my-values.yaml
+helm install gitcall oci://hub.corezoid.com/public/gitcall --version 0.3.21 -f my-values.yaml
+```
+
+This repository is a source mirror of the published chart. To use it, clone it and `cd` into it:
+
+```shell
+git clone https://github.com/corezoid/gitcall.git && cd gitcall
 ```
 
 ## Values

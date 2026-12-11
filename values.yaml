@@ -138,6 +138,73 @@ global:
     db_name: "gitcall"
     docker:
       replicaCount: 2
+      # SECURITY: NetworkPolicy for the Docker daemon (dind) pods. The daemon
+      # listens on 2375 without TLS and runs privileged; RUN steps of a user
+      # Dockerfile run inside it with the docker pod IP. The policy allows:
+      #   ingress: GitCall pods of this release on 2375; metrics 9323 when
+      #            serviceMonitor is enabled;
+      #   egress:  DNS, the in-namespace registry (5000), the internet without
+      #            internetExcept, and extraEgress.
+      # Needs a CNI that enforces NetworkPolicy.
+      # SECURITY (KG-740): docker-guard. dockerd listens only on a unix socket;
+      # the docker-guard sidecar (nginx) on 2375 passes on only the calls
+      # GitCall makes (_ping, version, build, image push, image delete) and
+      # denies containers, exec and everything else. With requireToken every
+      # call except _ping needs the X-Gitcall-Docker-Token header; GitCall
+      # >= 2.12.0 sends it (docker.service.*.auth_token in its config).
+      guard:
+        enabled: true
+        # token: ""            # default: sha256 of namespace + registry
+        #                      # password (global.gitcall.secret.password)
+        # requireToken: true   # default: true when global.gitcall.tag is
+        #                      # empty or a release >= 2.12.0
+        # denySources:         # sources that never reach the API; default:
+        #   - 172.17.0.0/16    # the daemon's own bridge (RUN steps of builds)
+        # image:
+        #   repository: hub.corezoid.com/hub.docker.com/nginxinc/nginx-unprivileged
+        #   tag: 1.29-alpine
+        # resources: {}
+      networkPolicy:
+        enabled: true
+        # internetExcept:        # default: 10.0.0.0/8, 172.16.0.0/12,
+        #   - 10.0.0.0/8         # 192.168.0.0/16, 100.64.0.0/10,
+        #                        # 169.254.0.0/16
+        # dnsCidrs:              # default: kube-system/kube-dns pods
+        #   - 169.254.20.10/32   # e.g. node-local DNS cache
+        # extraEgress:           # raw NetworkPolicy egress rules, e.g. a
+        #   - to:                # private proxy or registry mirror
+        #       - ipBlock:
+        #           cidr: 10.20.30.40/32
+        #     ports:
+        #       - protocol: TCP
+        #         port: 3128
+        extraEgress: []
+    # livenessProbe of the gitcall container on /health/liveness (port 8060).
+    # Fails when a RabbitMQ connection is down for 30 s or a control-queue
+    # consumer is lost for 90 s (SFF-2445). enabled unset = auto: on for
+    # GitCall >= 2.11.0 and for dev builds (commit SHA tags), off for older
+    # tags, which have no /health/liveness.
+    # livenessProbe:
+    #   enabled: true
+    #   initialDelaySeconds: 60
+    #   periodSeconds: 30
+    #   timeoutSeconds: 5
+    #   failureThreshold: 4
+    # config:
+    #   usercode:
+    #     # SFF-2222 (GitCall >= 2.12.1): tasks wait in the queue until the
+    #     # usercode pod is ready; a service not ready within this time is
+    #     # stopped. Default 1200000 (20 min); 0 = no wait (old behavior).
+    #     startup_timeout_msec: 1200000
+    # Usercode ingress: only the GitCall pods of this release may call
+    # usercode pods (security, 08.12.2026). On by default.
+    usercodeIngress:
+      enabled: true
+      # extraFrom:             # extra NetworkPolicy peers, e.g. a probe
+      #   - namespaceSelector: # or monitoring namespace
+      #       matchLabels:
+      #         kubernetes.io/metadata.name: observability
+      extraFrom: []
     valkey:
       # resources: {}
       resources:
@@ -146,30 +213,28 @@ global:
         requests:
           cpu: 50m
           memory: 100Mi
+    # SECURITY (GIT-678): this namespace-wide policy must stay DISABLED on
+    # GitCall >= 2.11.2. That release makes gitcall apply its own per-service
+    # egress NetworkPolicy to each usercode pod (DNS-only by default, locked to
+    # kube-dns, allow-list with mandatory ports).
+    #
+    # NetworkPolicies are ADDITIVE: a pod matched by several policies gets the
+    # UNION of their allow rules. Re-enabling the block below — which allowed
+    # egress to 0.0.0.0/0 — selects the same tier=gitcall-usercode pods and
+    # silently cancels the per-service isolation, restoring the sandbox escape
+    # (arbitrary internet egress / data exfiltration from user code).
+    #
+    # Configure permitted destinations in the gitcall app config instead:
+    #   usercode.network_policy.egress_allow: [{cidr, ports}]
+    # Internet egress for usercode (GitCall with protected_cidrs support):
+    #   global.gitcall.config.usercode.network_policy:
+    #     egress_allow: [{cidr: 0.0.0.0/0, all_ports: true}]
+    # If this block is enabled anyway, a 0.0.0.0/0 rule must except
+    # 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and 169.254.0.0/16: the chart
+    # refuses to render it otherwise.
     networkPolicy:
-      enabled: true
-      egress:
-        # Allow communication to Kubernetes DNS service
-        - to:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: kube-system
-            - podSelector:
-                matchLabels:
-                  k8s-app: kube-dns
-          ports:
-            - protocol: UDP
-              port: 53
-        # Allow internet access
-        - to:
-            - ipBlock:
-                cidr: 0.0.0.0/0
-                # Exclude traffic to Kubernetes service IPs and pods
-                except:
-                  - 10.0.0.0/8
-                  - 172.16.0.0/12
-                  - 192.168.0.0/16
-                  - 169.254.169.254/32
+      enabled: false
+      egress: []
     ## Affinity for all applications in gitcall
     affinity: {}
     ## Tolerations for all applications in gitcall
