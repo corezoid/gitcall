@@ -16,7 +16,8 @@ spec:
         {{- include "registry.labels" . | nindent 8 }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        checksum/secret: {{ include (print $.Template.BasePath "/registry_secret.yaml") . | sha256sum }}
+        {{- /* hash the inputs, not the rendered secret: htpasswd has a random salt */}}
+        checksum/secret: {{ list .Values.global.gitcall.secret.username .Values.global.gitcall.secret.password .Values.storage.provider (.Values.storage.s3 | default dict).accessKey (.Values.storage.s3 | default dict).secretKey | toJson | sha256sum }}
     spec:
       {{- include "common.imagePullSecrets" . | nindent 6 }}
       containers:

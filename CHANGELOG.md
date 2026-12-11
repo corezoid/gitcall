@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Chart 0.3.23 [GitCall 2.12.1] - 2026-12-11
+
+### Fixed
+- registry sub-chart 0.2.3: `checksum/secret` is computed from the inputs
+  (username, password, storage keys), not from the rendered secret. The
+  `htpasswd` value has a random salt, so every render changed the checksum
+  and restarted the registry pods. The registry now restarts only when the
+  credentials change. The first upgrade to 0.3.23 restarts it once.
+- `Chart.yaml`: registry dependency version matches the sub-chart.
+
 ## Chart 0.3.22 [GitCall 2.12.1] - 2026-12-11
 
 ### Security
