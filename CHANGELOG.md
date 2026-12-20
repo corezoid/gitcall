@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Chart 0.3.24 [GitCall 2.12.2] - 2026-12-20
+
+### Added
+- GitCall 2.12.2: new language **Rattle (alpha)**. Rattle is an experimental
+  language; use it for experiments, not for production processes.
+- `global.gitcall.rattle_build_image`: full reference of the Rattle build
+  image. Empty by default: GitCall pulls
+  `hub.corezoid.com/public/rattle-toolchain`. A cluster that pulls images
+  from a mirror must copy this image to the mirror and set the value.
+  Rattle builds and services need `amd64` nodes: a docker daemon in
+  `global.gitcall.docker.archs.amd64` (or the default daemon on amd64) and
+  amd64 nodes for the usercode pods.
+
+### Security
+- GitCall 2.12.2 is built with Go 1.26.12 and `golang.org/x/net` 0.64.0.
+
 ## Chart 0.3.23 [GitCall 2.12.1] - 2026-12-11
 
 ### Fixed
