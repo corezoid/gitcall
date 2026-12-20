@@ -94,6 +94,11 @@ global:
     log_level: info
     prometheusPort: 8060
     use_proxy: true
+    # Build image for the Rattle language (alpha, GitCall 2.12.2+). Empty: the
+    # default, hub.corezoid.com/public/rattle-toolchain. Set a full image
+    # reference when the cluster pulls images from a mirror. Use the same tag
+    # that the GitCall release names; the image is linux/amd64 only.
+    rattle_build_image: ""
     # tag: ""
     resources: {}
     # Configure proxy settings for Docker containers

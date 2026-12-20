@@ -132,6 +132,9 @@ usercode:
   {{- if .Values.global.gitcall.use_proxy }}
   image_proxy: '{{ .Values.global.imageRegistry }}/hub.docker.com/'
   {{- end }}
+  {{- with .Values.global.gitcall.rattle_build_image }}
+  rattle_build_image: {{ . | quote }}
+  {{- end }}
   {{- if and (hasKey .Values.global.gitcall "config") (hasKey .Values.global.gitcall.config "usercode") (hasKey .Values.global.gitcall.config.usercode "spec") }}
   spec:
     {{- with .Values.global.gitcall.config.usercode.spec }}
