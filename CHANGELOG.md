@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Chart 0.3.25 [GitCall 2.12.3] - 2026-12-22
+
+### Changed
+- GitCall 2.12.3: a build of **Rattle (alpha)** code now checks the proofs of
+  the whole program. A false contract fails the build. Code with no contracts
+  needs no change. The line `// gitcall: unproved` in `usercode.rt` builds
+  without proofs, as GitCall 2.12.2 did.
+- The Rattle build image is now
+  `hub.corezoid.com/public/rattle-toolchain:0.2.0-3237c149`. If you set
+  `global.gitcall.rattle_build_image`, copy the new image to your mirror and
+  change the tag: GitCall 2.12.3 can't build with the image `0.1.0-3237c149`.
+- The new image takes 3.3 GB on the disk of the amd64 docker daemon (0.65 GB to
+  download). One Rattle build uses up to 2 GiB of memory.
+
 ## Chart 0.3.24 [GitCall 2.12.2] - 2026-12-20
 
 ### Added

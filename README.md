@@ -10,8 +10,8 @@
 The signed chart is published as an OCI artifact. This is the primary source:
 
 ```shell
-helm show values oci://hub.corezoid.com/public/gitcall --version 0.3.24 > my-values.yaml
-helm install gitcall oci://hub.corezoid.com/public/gitcall --version 0.3.24 -f my-values.yaml
+helm show values oci://hub.corezoid.com/public/gitcall --version 0.3.25 > my-values.yaml
+helm install gitcall oci://hub.corezoid.com/public/gitcall --version 0.3.25 -f my-values.yaml
 ```
 
 This repository is a source mirror of the published chart:
