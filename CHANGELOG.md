@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Chart 0.3.26 [GitCall 2.12.4] - 2026-12-23
+
+### Added
+- GitCall 2.12.4: the code of a **Rattle (alpha)** node can hold proof files
+  besides `usercode.rt`. Until now these files needed a Git repository. A line
+  `// gitcall:file proofs/Lib.antt` starts a file. The folders are `proofs/`,
+  `specs/` and `lemmas/`. See the
+  [documentation](https://github.com/corezoid/corezoid-doc/tree/main/gitcall-rattle#several-files-code-and-proofs).
+- The tabs for these files are in the Corezoid web interface, not in this chart.
+  With an earlier interface, write the lines in the code editor.
+
+There is no change for other languages, in the values, the database or the
+Rattle build image. Code with no such lines builds as before.
+
 ## Chart 0.3.25 [GitCall 2.12.3] - 2026-12-22
 
 ### Changed
